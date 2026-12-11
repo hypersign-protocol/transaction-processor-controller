@@ -46,20 +46,25 @@ jobs:
       run: echo "LATEST_RELEASE_TAG=$(git describe --tags --abbrev=0)" >> $GITHUB_ENV
 
     - id: "auth"
-      uses: "google-github-actions/auth@v1"
+      uses: "google-github-actions/auth@v3.0.0"
       with:
         credentials_json: "${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}"
+        project_id: ${{ secrets.GOOGLE_PROJECT_ID }}
 
     - name: install gcloud cli tools
-      uses: google-github-actions/setup-gcloud@v1
+      uses: google-github-actions/setup-gcloud@v3.0.1
       with:
-        project_id: ${{secrets.GOOGLE_PROJECT_ID}}
-        service_account_key: ${{secrets.GOOGLE_APPLICATION_CREDENTIALS}}
-        install_components: "gke-gcloud-auth-plugin"
-        export_default_credentials: true
+        project_id: ${{ secrets.GOOGLE_PROJECT_ID }}
 
+    # Put a short-lived access token directly in kubeconfig to avoid the
+    # gke-gcloud-auth-plugin -> gcloud config-helper path that crashes.
     - name: "Configure kubectl"
-      run: gcloud container clusters get-credentials hypermine-gke-manual --region=asia-south1
+      uses: google-github-actions/get-gke-credentials@v3.0.0
+      with:
+        cluster_name: hypermine-gke-manual
+        location: asia-south1
+        project_id: ${{ secrets.GOOGLE_PROJECT_ID }}
+        use_auth_provider: false
     - name: "Replace vars"
       run: find .deploy/deployment.yaml -type f -exec sed  -i -e "s#__LATEST_RELEASE_TAG__#${{ env.LATEST_RELEASE_TAG }}#" {} \;
 
